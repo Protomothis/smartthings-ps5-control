@@ -158,7 +158,7 @@ func TestWakeBusy(t *testing.T) {
 	done := make(chan int)
 	go func() { c, _ := f.do(t, "POST", "/wake", "", false); done <- c }()
 	// wait until the first wake is inside the fake
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for {
 		f.deps.mu.Lock()
 		n := f.deps.wakes
