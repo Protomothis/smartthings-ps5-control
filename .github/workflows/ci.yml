@@ -2,12 +2,13 @@ name: CI
 
 # gofmt, vet (host and GOOS=linux, for the raw-socket code behind the linux
 # build tag), tests, the two Linux builds the image ships, and golangci-lint,
-# on every push to main and milestone/* and on pull requests to main.
+# on every branch push and on pull requests to main. Work branches included:
+# a fix/ or feat/ branch is green before it is merged, not red after.
+# scripts/check.sh runs the same checks locally.
 on:
   push:
     branches:
-      - main
-      - 'milestone/**'
+      - '**'
   pull_request:
     branches:
       - main
@@ -60,3 +61,16 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.14.0
+
+  # release.yml builds and pushes the image on a tag. Without this a broken
+  # Dockerfile would first show there, with the tag already out.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image (amd64, not pushed)
+        run: docker build --build-arg VERSION=ci-${{ github.sha }} -t ps5ctl:ci .
+
+      - name: The binary in it starts
+        run: test "$(docker run --rm ps5ctl:ci version)" = "ci-${{ github.sha }}"

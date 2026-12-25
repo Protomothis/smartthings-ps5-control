@@ -5,8 +5,8 @@ smartthings-pc-control 의 규칙을 이 저장소 크기에 맞게 줄인 것�
 ## 브랜치
 
 - `main`은 릴리스된 코드다. 릴리스 태그(`vX.Y.Z`, `edge-vX.Y.Z`)는 여기서만 단다.
-- 한 릴리스의 작업은 `milestone/vX.Y.Z` 브랜치에 모은다. CI는 `main`과 `milestone/**` 푸시, `main`으로 가는 PR에서 돈다.
-- 작업마다 마일스톤 브랜치에서 짧은 브랜치를 딴다(`feat/…`, `fix/…`, `edge/…`, `docs/…`, `ci/…`). 끝나면 `Merge <브랜치> into milestone/vX.Y.Z (#n)`로 합치고 지운다. 혼자 하는 작은 변경은 마일스톤 브랜치에 바로 커밋해도 된다.
+- 한 릴리스의 작업은 `milestone/vX.Y.Z` 브랜치에 모은다. CI는 모든 브랜치 푸시와 `main`으로 가는 PR에서 돈다.
+- 작업마다 마일스톤 브랜치에서 짧은 브랜치를 딴다(`feat/…`, `fix/…`, `edge/…`, `docs/…`, `ci/…`). 끝나면 푸시해 CI가 통과한 것을 보고 `Merge <브랜치> into milestone/vX.Y.Z (#n)`로 합치고 지운다. 혼자 하는 작은 변경은 마일스톤 브랜치에 바로 커밋해도 된다.
 - 마일스톤은 **사용자 실기 테스트가 끝난 뒤** `main`에 합치고 태그를 단다. rc 태그(`v0.1.0-rc1`)는 시험판으로 나간다.
 
 ## 커밋
@@ -19,6 +19,13 @@ smartthings-pc-control 의 규칙을 이 저장소 크기에 맞게 줄인 것�
 
 ## 테스트
 
+푸시 전에 CI와 같은 검사를 한 번에 돌린다. 훅을 켜 두면 브랜치를 푸시할 때마다 자동으로 돈다(클론마다 한 번 설정). 이미지 빌드는 CI에서만 한다.
+
+```bash
+scripts/check.sh                             # 전부. go 또는 edge만 돌릴 수도 있다
+git config core.hooksPath .githooks          # 푸시 전 자동 실행
+```
+
 Go 쪽은 cgo 가 없어 어느 OS 에서나 돈다. 소켓 코드는 리눅스 빌드 태그 뒤에 있으므로 리눅스 타깃 vet 도 함께 돈다.
 
 ```bash
@@ -26,7 +33,7 @@ gofmt -l .                                   # 비어 있어야 한다
 go vet ./... && GOOS=linux go vet ./...
 go test ./...
 GOOS=linux GOARCH=amd64 go build ./... && GOOS=linux GOARCH=arm64 go build ./...
-golangci-lint run ./...                      # 설정은 .golangci.yml, CI 와 같은 버전
+scripts/check.sh go                          # 위 전부와 CI 와 같은 버전의 golangci-lint(.golangci.yml)
 ```
 
 ```bash
@@ -41,6 +48,7 @@ node tools/build.js                          # 패키지 트리 build/edge/
 - **버그를 고치면 회귀 테스트 1개**를 같은 커밋에 넣는다.
 - 반드시 지키는 것: HTTP API 의 응답 코드와 JSON 모양(Edge 드라이버가 읽는다), HCI 패킷 바이트, 칩셋별 스푸핑 순서와 원복, 설정 파일 호환, 인증 경계.
 - 하지 않는 것: 상수 목록을 그대로 다시 적는 단언, 실제 소켓·실제 어댑터(실기 검증은 사람이 한다).
+- 시간에 기대지 않는다. 고정된 `Sleep` 뒤에 "일어났다"를 단언하지 않고 조건이 될 때까지 기다린다(한도는 10초). 실패를 다시 돌려 넘기지 말고 원인을 고친다.
 - 같은 모양의 경우가 여럿이면 표 하나로. 서버 핸들러는 `server.Deps` 가짜로, 드라이버는 `deps.http` 가짜로 돈다.
 
 **로컬에서 서버·Docker 를 띄우지 않는다.** 검증은 lint·테스트·빌드까지이고, 실제 실행은 홈서버에서 사용자가 한다.

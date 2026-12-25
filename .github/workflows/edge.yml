@@ -10,10 +10,11 @@ on:
   # No `paths:` on push: a `paths:` filter alongside `tags:` applies to tag
   # pushes too, and a release tag on a commit touching nothing under edge/
   # would silently publish nothing (smartthings-pc-control).
+  # Every branch, like ci.yml: every red run of this workflow so far was
+  # luacheck, seen only after the push to the milestone.
   push:
     branches:
-      - main
-      - 'milestone/**'
+      - '**'
     tags:
       - 'edge-v*'
   pull_request:
@@ -30,7 +31,9 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: the image decides luacheck's version, and a newer
+    # one can fail Lua nobody touched. Bump it on purpose.
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: edge
@@ -57,9 +60,14 @@ jobs:
       # The hub runs C Lua 5.3, not fengari, so the suite runs under the real
       # interpreter as well.
       - name: Install Lua 5.3 and luacheck
+        # The image's own package index first: `apt-get update` fails when any
+        # one repository does, also those that have nothing to do with Lua.
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends lua5.3 lua-check
+          pkgs="lua5.3 lua-check"
+          sudo apt-get install -y --no-install-recommends $pkgs || {
+            sudo apt-get update || true
+            sudo apt-get install -y --no-install-recommends $pkgs
+          }
           lua5.3 -v
           luacheck --version
 
@@ -131,8 +139,12 @@ jobs:
             exit 1
           fi
 
+      # Only a run with a token uses it; without one an npm hiccup here would
+      # stop the zip and the release for nothing.
+      # Pinned: 2.x and later need Node 24, this job sets up 22.
       - name: Install the SmartThings CLI
-        run: npm i -g @smartthings/cli
+        if: ${{ env.SMARTTHINGS_TOKEN != '' }}
+        run: npm i -g @smartthings/cli@1.10.6
 
       - name: Build the package tree
         run: node edge/tools/build.js
