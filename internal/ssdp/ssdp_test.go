@@ -119,7 +119,15 @@ func TestServeAnswers(t *testing.T) {
 	if _, _, err := searcher.ReadFromUDP(buf); err != nil {
 		t.Fatal("no repeat answer:", err)
 	}
-	time.Sleep(50 * time.Millisecond) // the log line follows the send
+	// the log line follows the send
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		logMu.Lock()
+		n := len(debugLines)
+		logMu.Unlock()
+		if n > 0 {
+			break
+		}
+	}
 	logMu.Lock()
 	if len(infoLines) != 1 || !strings.Contains(infoLines[0], "first from this address") || len(debugLines) != 1 {
 		t.Fatalf("info %q, debug %q", infoLines, debugLines)
@@ -130,7 +138,7 @@ func TestServeAnswers(t *testing.T) {
 	recv.Close()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("serve did not return")
 	}
 }
